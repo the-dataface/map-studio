@@ -15,7 +15,7 @@ export const parseCompactNumber = (value: string): number | null => {
   return Number.isFinite(numberPortion) ? numberPortion * factor : null
 }
 
-const normalizeNumericValue = (value: unknown): number | null => {
+export const normalizeNumericValue = (value: unknown): number | null => {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null
   }
@@ -99,7 +99,7 @@ export const formatNumber = (value: unknown, format: string): string => {
   }
 }
 
-const parseDateInput = (value: unknown): Date | null => {
+export const parseDateInput = (value: unknown): Date | null => {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : value
   }

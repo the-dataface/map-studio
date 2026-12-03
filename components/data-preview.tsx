@@ -7,12 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-import { ChevronDown, ChevronUp, Download, Copy, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, Copy, Trash2, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import type { DataRow, GeocodedRow } from '@/app/(studio)/types';
 import { MapPin, BarChart3, Hash, Type, Calendar, Flag, XCircle, Database, Loader2, Check } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
+import { getNextColumnSort, getSortedRowOrder, type ColumnSort } from '@/modules/data-ingest/sort-rows';
 import { studioPanelClass, studioTabBarClass, studioTabButtonClass, studioHeaderActionButtonClass, studioHeaderIconButtonClass, StudioExpandableHeader, type StudioPanelVariant } from '@/components/studio-panel';
 
 interface DataPreviewProps {
@@ -496,6 +497,7 @@ export function DataPreview({
 }: DataPreviewProps) {
 	const isCanvas = variant === 'canvas';
 	const [inferredTypes, setInferredTypes] = useState<ColumnType>({});
+	const [columnSort, setColumnSort] = useState<ColumnSort | null>(null);
 
 	// NEW: Enhanced tab logic - always show choropleth tab as active when custom map has choropleth data
 	const [internalActiveTab, setInternalActiveTab] = useState<'symbol' | 'choropleth'>(() => {
@@ -1299,7 +1301,16 @@ export function DataPreview({
 		);
 	}
 
-	const tableData = data;
+	// Sorting only reorders the preview; the map, copy, and download keep the source order.
+	const activeSort = columnSort && columns.includes(columnSort.column) ? columnSort : null;
+	const rowOrder = activeSort
+		? getSortedRowOrder(
+				data,
+				activeSort,
+				columnTypes[activeSort.column] || inferredTypes[activeSort.column] || 'text',
+				(row) => formatCellValue(row[activeSort.column], activeSort.column)
+			)
+		: data.map((_, index) => index);
 
 	const canvasToolbarActions = (
 		<>
@@ -1484,22 +1495,38 @@ export function DataPreview({
 												style={{
 													width: calculateRowNumberColumnWidth(),
 												}}></th>
-											{columns.map((column, index) => (
-												<th
-													key={column}
-													className="px-3 py-2 text-left text-xs font-semibold text-foreground border-r border-b border-border last:border-r truncate z-20 bg-background"
-													style={{
-														width: calculateColumnWidth(column, index),
-														maxWidth: '200px',
-													}}
-													title={toSentenceCase(column)}>
-													<div className="truncate">{toSentenceCase(column)}</div>
-												</th>
-											))}
+											{columns.map((column, index) => {
+												const sortDirection = activeSort?.column === column ? activeSort.direction : null;
+												const SortIcon = sortDirection === 'asc' ? ArrowUp : sortDirection === 'desc' ? ArrowDown : ArrowUpDown;
+
+												return (
+													<th
+														key={column}
+														className="px-3 py-2 text-left text-xs font-semibold text-foreground border-r border-b border-border last:border-r truncate z-20 bg-background"
+														style={{
+															width: calculateColumnWidth(column, index),
+															maxWidth: '200px',
+														}}
+														aria-sort={sortDirection === 'asc' ? 'ascending' : sortDirection === 'desc' ? 'descending' : 'none'}
+														title={toSentenceCase(column)}>
+														<button
+															type="button"
+															className="flex w-full min-w-0 items-center gap-1 text-left hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
+															onClick={() => setColumnSort((current) => getNextColumnSort(current, column))}
+															aria-label={`Sort by ${toSentenceCase(column)}`}>
+															<span className="truncate">{toSentenceCase(column)}</span>
+															<SortIcon
+																className={cn('h-3 w-3 shrink-0', sortDirection ? 'text-foreground' : 'text-muted-foreground/50')}
+																aria-hidden="true"
+															/>
+														</button>
+													</th>
+												);
+											})}
 										</tr>
 									</thead>
 									<tbody className="relative z-10 h-full bg-background">
-										{tableData.map((row, rowIndex) => (
+										{rowOrder.map((rowIndex) => ({ rowIndex, row: data[rowIndex] })).map(({ rowIndex, row }) => (
 											<tr key={rowIndex} className="bg-background hover:bg-muted/20">
 												<td
 													className="studio-data-preview-index px-3 py-2 text-xs text-muted-foreground border-r border-b border-border font-medium"
